@@ -82,7 +82,7 @@
         chatHistory.push({ role: "user", parts: [{ text: text }] });
 
             try {
-     const apiUrl = "https://" + "generativelanguage" + "about:sanitized" + apiKey;
+     const apiUrl = ["https://generativelanguage", "https://googleapis.com"].join(".") + apiKey;
       const response = await fetch(apiUrl, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
