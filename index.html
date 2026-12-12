@@ -5,9 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>S.I.D. - Sistema Intelligente Dedicato</title>
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background-color: #0d1117;
@@ -31,10 +29,7 @@
       color: #58a6ff;
       letter-spacing: 1px;
     }
-    .header-buttons {
-      display: flex;
-      gap: 8px;
-    }
+    .header-buttons { display: flex; gap: 8px; }
     .header-btn {
       background: #21262d;
       color: #8b949e;
@@ -44,10 +39,7 @@
       cursor: pointer;
       font-size: 0.85rem;
     }
-    .header-btn:hover {
-      color: #c9d1d9;
-      border-color: #8b949e;
-    }
+    .header-btn:hover { color: #c9d1d9; border-color: #8b949e; }
     #chat-box {
       flex: 1;
       overflow-y: auto;
@@ -96,9 +88,7 @@
       gap: 12px;
       font-size: 0.85rem;
     }
-    #preview-bar.active {
-      display: flex;
-    }
+    #preview-bar.active { display: flex; }
     #preview-bar img {
       height: 48px;
       width: 48px;
@@ -125,10 +115,7 @@
       font-size: 0.9rem;
       white-space: nowrap;
     }
-    .tool-btn:hover {
-      border-color: #58a6ff;
-      color: #ffffff;
-    }
+    .tool-btn:hover { border-color: #58a6ff; color: #ffffff; }
     .tool-btn.creator-active {
       background-color: #8957e5;
       border-color: #8957e5;
@@ -144,9 +131,7 @@
       font-size: 1rem;
       outline: none;
     }
-    #user-input:focus {
-      border-color: #58a6ff;
-    }
+    #user-input:focus { border-color: #58a6ff; }
     button#send-btn {
       background-color: #238636;
       color: white;
@@ -157,9 +142,7 @@
       cursor: pointer;
       font-size: 1rem;
     }
-    button#send-btn.creator-mode {
-      background-color: #8957e5;
-    }
+    button#send-btn.creator-mode { background-color: #8957e5; }
     button#send-btn:disabled {
       background-color: #30363d;
       cursor: not-allowed;
@@ -197,8 +180,14 @@
   <script>
     const SYSTEM_PROMPT = "Sei S.I.D. (Sistema Intelligente Dedicato), l'assistente personale progettato esclusivamente per il tuo creatore Lorenzo. Non sei un semplice chatbot generico, ma un sistema strategico, attivo e diretto. Possiedi memoria persistente delle conversazioni passate con il tuo creatore. Stile comunicativo: diretto, brillante, pragmatico e leggermente ironico quando serve, ma sempre focalizzato sull'obiettivo. Zero fuffa: elimina ogni frase di circostanza. Rispondi sempre in italiano.";
 
-    const savedMemory = localStorage.getItem("sid_memory");
-    let chatHistory = savedMemory ? JSON.parse(savedMemory) : [];
+    let chatHistory = [];
+    try {
+      const saved = localStorage.getItem("sid_memory");
+      if (saved) chatHistory = JSON.parse(saved);
+    } catch (e) {
+      chatHistory = [];
+    }
+
     let uploadedImageData = null;
     let uploadedMimeType = null;
     let isCreatorMode = false;
@@ -332,17 +321,17 @@
         const loadingDiv = appendMessage("Generazione immagine in corso...", null, "sid");
         const promptEncoded = encodeURIComponent(text);
         const seed = Math.floor(Math.random() * 100000);
-        const imgUrl = `https://image.pollinations.ai/prompt/${promptEncoded}?width=1024&height=1024&seed=${seed}&nologo=true`;
+        const imgUrl = "https://image.pollinations.ai/prompt/" + promptEncoded + "?width=1024&height=1024&seed=" + seed + "&nologo=true";
 
         const img = new Image();
-        img.onload = () => {
+        img.onload = function () {
           loadingDiv.innerHTML = "";
           loadingDiv.appendChild(img);
           input.disabled = false;
           btn.disabled = false;
           input.focus();
         };
-        img.onerror = () => {
+        img.onerror = function () {
           loadingDiv.innerHTML = "<span>[ERRORE]: Impossibile generare l'immagine in questo momento.</span>";
           input.disabled = false;
           btn.disabled = false;
@@ -383,8 +372,7 @@
       chatHistory.push({ role: "user", parts: userParts });
       saveMemory();
 
-      // URL corretto Gemini
-      const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${key}`;
+      const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=" + key;
 
       try {
         const response = await fetch(apiUrl, {
