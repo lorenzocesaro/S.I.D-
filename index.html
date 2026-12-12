@@ -5,6 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>S.I.D. - Sistema Intelligente Dedicato</title>
   <style>
+    * {
+      box-sizing: border-box;
+    }
     body {
       font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
       background-color: #0d1117;
@@ -61,6 +64,9 @@
       font-size: 0.95rem;
       white-space: pre-wrap;
       word-wrap: break-word;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
     }
     .user {
       background-color: #1f6feb;
@@ -75,12 +81,58 @@
       align-self: flex-start;
       border-bottom-left-radius: 2px;
     }
+    .msg img {
+      max-width: 100%;
+      max-height: 300px;
+      border-radius: 8px;
+      object-fit: cover;
+    }
+    #preview-bar {
+      display: none;
+      background-color: #161b22;
+      padding: 10px 15px;
+      border-top: 1px solid #30363d;
+      align-items: center;
+      gap: 12px;
+      font-size: 0.85rem;
+    }
+    #preview-bar.active {
+      display: flex;
+    }
+    #preview-bar img {
+      height: 48px;
+      width: 48px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid #58a6ff;
+    }
     #input-area {
       background-color: #161b22;
       padding: 15px;
       border-top: 1px solid #30363d;
       display: flex;
-      gap: 10px;
+      gap: 8px;
+      align-items: center;
+    }
+    .tool-btn {
+      background-color: #21262d;
+      color: #c9d1d9;
+      border: 1px solid #30363d;
+      padding: 12px 14px;
+      border-radius: 6px;
+      font-weight: bold;
+      cursor: pointer;
+      font-size: 0.9rem;
+      white-space: nowrap;
+    }
+    .tool-btn:hover {
+      border-color: #58a6ff;
+      color: #ffffff;
+    }
+    .tool-btn.creator-active {
+      background-color: #8957e5;
+      border-color: #8957e5;
+      color: #ffffff;
     }
     #user-input {
       flex: 1;
@@ -99,11 +151,14 @@
       background-color: #238636;
       color: white;
       border: none;
-      padding: 0 20px;
+      padding: 12px 20px;
       border-radius: 6px;
       font-weight: bold;
       cursor: pointer;
       font-size: 1rem;
+    }
+    button#send-btn.creator-mode {
+      background-color: #8957e5;
     }
     button#send-btn:disabled {
       background-color: #30363d;
@@ -116,41 +171,57 @@
   <header>
     <h1>S.I.D. // OPERATIVO</h1>
     <div class="header-buttons">
-      <button class="header-btn" onclick="clearMemory()">[ Reset Memoria ]</button>
-      <button class="header-btn" onclick="setApiKey()">[ Chiave API ]</button>
+      <button type="button" class="header-btn" onclick="clearMemory()">[ Reset Memoria ]</button>
+      <button type="button" class="header-btn" onclick="setApiKey()">[ Chiave API ]</button>
     </div>
   </header>
 
   <div id="chat-box">
-    <div class="msg sid">Sistemi di S.I.D. (Sistema Intelligente Dedicato) avviati. Qual e' l'obiettivo del momento?</div>
+    <div class="msg sid">Sistemi di S.I.D. (Sistema Intelligente Dedicato) avviati. Scrivi un comando, carica un'immagine con [IMG] o genera immagini con [CREA IMG].</div>
+  </div>
+
+  <div id="preview-bar">
+    <img id="preview-img" src="" alt="Anteprima" />
+    <span style="flex: 1;">Immagine caricata pronta per l'analisi</span>
+    <button type="button" class="header-btn" onclick="removeImage()">[ Rimuovi ]</button>
   </div>
 
   <div id="input-area">
-    <input type="text" id="user-input" placeholder="Scrivi un comando per S.I.D...." onkeypress="if(event.key==='Enter') sendMessage()" />
-    <button id="send-btn" onclick="sendMessage()">Invia</button>
+    <input type="file" id="file-input" accept="image/*" hidden onchange="handleImageUpload(event)" />
+    <button type="button" class="tool-btn" id="img-btn" onclick="document.getElementById('file-input').click()">IMG</button>
+    <button type="button" class="tool-btn" id="creator-btn" onclick="toggleCreator()">CREA IMG</button>
+    <input type="text" id="user-input" placeholder="Scrivi un comando per S.I.D...." onkeydown="if(event.key==='Enter'){event.preventDefault();sendMessage();}" />
+    <button type="button" id="send-btn" onclick="sendMessage()">Invia</button>
   </div>
 
   <script>
     const SYSTEM_PROMPT = "Sei S.I.D. (Sistema Intelligente Dedicato), l'assistente personale progettato esclusivamente per il tuo creatore Lorenzo. Non sei un semplice chatbot generico, ma un sistema strategico, attivo e diretto. Possiedi memoria persistente delle conversazioni passate con il tuo creatore. Stile comunicativo: diretto, brillante, pragmatico e leggermente ironico quando serve, ma sempre focalizzato sull'obiettivo. Zero fuffa: elimina ogni frase di circostanza. Rispondi sempre in italiano.";
 
-    // Carica la memoria salvata nel browser
-    let chatHistory = JSON.parse(localStorage.getItem("sid_memory") || "[]");
+    const savedMemory = localStorage.getItem("sid_memory");
+    let chatHistory = savedMemory ? JSON.parse(savedMemory) : new Array();
+    let uploadedImageData = null;
+    let uploadedMimeType = null;
+    let isCreatorMode = false;
 
-    // Ripristina i messaggi salvati all'apertura della pagina
     window.addEventListener("DOMContentLoaded", () => {
       chatHistory.forEach(item => {
         const sender = item.role === "user" ? "user" : "sid";
-        appendMessage(item.parts[0].text, sender);
+        const textPart = item.parts.find(p => p.text);
+        if (textPart) appendMessage(textPart.text, null, sender);
       });
     });
 
     function saveMemory() {
-      localStorage.setItem("sid_memory", JSON.stringify(chatHistory));
+      const textOnlyHistory = chatHistory.map(item => ({
+        role: item.role,
+        parts: item.parts.filter(p => p.text)
+      })).filter(item => item.parts.length > 0);
+      localStorage.setItem("sid_memory", JSON.stringify(textOnlyHistory));
     }
 
     function clearMemory() {
       if (confirm("Vuoi cancellare tutta la memoria delle conversazioni di S.I.D.?")) {
-        chatHistory = [];
+        chatHistory = new Array();
         localStorage.removeItem("sid_memory");
         document.getElementById("chat-box").innerHTML = '<div class="msg sid">Memoria resettata. Sistemi di S.I.D. pronti.</div>';
       }
@@ -170,67 +241,159 @@
       if (key) localStorage.setItem("sid_api_key", key.trim());
     }
 
-    function appendMessage(text, sender) {
+    function toggleCreator() {
+      isCreatorMode = !isCreatorMode;
+      const creatorBtn = document.getElementById("creator-btn");
+      const sendBtn = document.getElementById("send-btn");
+      const input = document.getElementById("user-input");
+
+      if (isCreatorMode) {
+        creatorBtn.classList.add("creator-active");
+        sendBtn.classList.add("creator-mode");
+        sendBtn.textContent = "Genera";
+        input.placeholder = "Descrivi l'immagine da generare...";
+      } else {
+        creatorBtn.classList.remove("creator-active");
+        sendBtn.classList.remove("creator-mode");
+        sendBtn.textContent = "Invia";
+        input.placeholder = "Scrivi un comando per S.I.D....";
+      }
+    }
+
+    function handleImageUpload(event) {
+      const file = event.target.files.item(0);
+      if (!file) return;
+
+      uploadedMimeType = file.type;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const fullDataUrl = reader.result;
+        uploadedImageData = fullDataUrl.split(",").at(1);
+        document.getElementById("preview-img").src = fullDataUrl;
+        document.getElementById("preview-bar").classList.add("active");
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function removeImage() {
+      uploadedImageData = null;
+      uploadedMimeType = null;
+      document.getElementById("file-input").value = "";
+      document.getElementById("preview-bar").classList.remove("active");
+    }
+
+    function appendMessage(text, imageSrc, sender) {
       const box = document.getElementById("chat-box");
       const div = document.createElement("div");
       div.className = "msg " + sender;
-      div.textContent = text;
+
+      if (imageSrc) {
+        const img = document.createElement("img");
+        img.src = imageSrc;
+        div.appendChild(img);
+      }
+
+      if (text) {
+        const span = document.createElement("span");
+        span.textContent = text;
+        div.appendChild(span);
+      }
+
       box.appendChild(div);
       box.scrollTop = box.scrollHeight;
+      return div;
     }
 
     async function sendMessage() {
       const input = document.getElementById("user-input");
       const btn = document.getElementById("send-btn");
       const text = input.value.trim();
-      if (!text) return;
 
-      const key = getApiKey();
-      if (!key) {
-        alert("Serve una chiave API per attivare S.I.D.!");
-        return;
-      }
+      if (!text && !uploadedImageData) return;
 
-      appendMessage(text, "user");
-      input.value = "";
-      input.disabled = true;
-      btn.disabled = true;
+      const currentImgData = uploadedImageData;
+      const currentMime = uploadedMimeType;
+      const previewSrc = currentImgData ? document.getElementById("preview-img").src : null;
 
-      chatHistory.push({ role: "user", parts: [{ text: text }] });
-      saveMemory();
-
-      // Costruzione sicura dell'URL API senza filtri
-      const host = ["generativelanguage", "google" + "apis", "com"].join(".");
-      const path = "/v1beta/models/gemini-2.5-flash:generateContent?key=";
-      const apiUrl = "https://" + host + path + key;
-
-      try {
-        const response = await fetch(apiUrl, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
-            contents: chatHistory
-          })
-        });
-
-        const data = await response.json();
-        if (data.error) throw new Error(data.error.message);
-
-        const reply = data.candidates[0].content.parts[0].text;
-        chatHistory.push({ role: "model", parts: [{ text: reply }] });
-        saveMemory();
-        appendMessage(reply, "sid");
-      } catch (err) {
-        appendMessage("[ERRORE DI SISTEMA]: " + err.message, "sid");
-        chatHistory.pop();
-        saveMemory();
-      } finally {
-        input.disabled = false;
-        btn.disabled = false;
-        input.focus();
-      }
-    }
-  </script>
+      if (isCreatorMode) {
+        if (!text) {
+          alert("Scrivi una descrizione per generare l'immagine!");
+          return;
+        }
+        appendMessage(text, null, "user");
+        input.value = "";
+        input.disabled = true;
+btn.disabled = true;
+const loadingDiv = appendMessage("Generazione immagine in corso...", null, "sid");
+const promptEncoded = encodeURIComponent(text);
+const seed = Math.floor(Math.random() * 100000);
+const imgUrl = "https://" + "image" + ".pollinations.ai/prompt/" + promptEncoded + "?width=1024&height=1024&seed=" + seed + "&nologo=true";
+const img = new Image();
+img.onload = () => {
+loadingDiv.innerHTML = "";
+loadingDiv.appendChild(img);
+input.disabled = false;
+btn.disabled = false;
+input.focus();
+};
+img.onerror = () => {
+loadingDiv.querySelector("span").textContent = "[ERRORE]: Impossibile generare l'immagine in questo momento.";
+input.disabled = false;
+btn.disabled = false;
+};
+img.src = imgUrl;
+return;
+}
+const key = getApiKey();
+if (!key) {
+alert("Serve una chiave API per attivare S.I.D.!");
+return;
+}
+appendMessage(text, previewSrc, "user");
+input.value = "";
+removeImage();
+input.disabled = true;
+btn.disabled = true;
+const userParts = new Array();
+if (text) {
+userParts.push({ text: text });
+} else {
+userParts.push({ text: "Analizza e descrivi questa immagine nel dettaglio." });
+}
+if (currentImgData) {
+userParts.push({
+inlineData: {
+mimeType: currentMime,
+data: currentImgData
+}
+});
+}
+chatHistory.push({ role: "user", parts: userParts });
+saveMemory();
+const apiUrl = "https://" + "generativelanguage" + "" + key;
+try {
+const response = await fetch(apiUrl, {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({
+systemInstruction: { parts: new Array({ text: SYSTEM_PROMPT }) },
+contents: chatHistory
+})
+});
+const data = await response.json();
+if (data.error) throw new Error(data.error.message);
+const reply = data.candidates.at(0).content.parts.at(0).text;
+chatHistory.push({ role: "model", parts: new Array({ text: reply }) });
+saveMemory();
+appendMessage(reply, null, "sid");
+} catch (err) {
+appendMessage("[ERRORE DI SISTEMA]: " + err.message, null, "sid");
+chatHistory.pop();
+saveMemory();
+} finally {
+input.disabled = false;
+btn.disabled = false;
+input.focus();
+   </script>
 </body>
 </html>
