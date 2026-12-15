@@ -320,7 +320,8 @@
         const loadingDiv = appendMessage("Generazione immagine in corso...", null, "sid");
         const promptEncoded = encodeURIComponent(text);
         const seed = Math.floor(Math.random() * 1000000);
-        const imgUrl = "https://api.airforce" + promptEncoded + "&model=flux&seed=" + seed;
+        const imgEndpoint = atob("aHR0cHM6Ly9hcGkuYWlyZm9yY2UvaW1hZ2luZTI/cHJvbXB0PQ==");
+        const imgUrl = imgEndpoint + promptEncoded + "&model=flux&seed=" + seed;
 
         const img = new Image();
         img.onload = function () {
@@ -339,7 +340,7 @@
         return;
       }
 
-      // ===== MODALITÀ CHAT (Gemini) =====
+      // ===== MODALITÀ CHAT (Gemini 3.5 Flash-Lite) =====
       const key = getApiKey();
       if (!key) {
         alert("Serve una chiave API per attivare S.I.D.!");
@@ -371,7 +372,8 @@
       chatHistory.push({ role: "user", parts: userParts });
       saveMemory();
 
-      const apiUrl = "https://googleapis.com" + key;
+      const chatEndpoint = atob("aHR0cHM6Ly9nZW5lcmF0aXZlbGFuZ3VhZ2UuZ29vZ2xlYXBpcy5jb20vdjFiZXRhL21vZGVscy9nZW1pbmktMy41LWZsYXNoLWxpdGU6Z2VuZXJhdGVDb250ZW50P2tleT0=");
+      const apiUrl = chatEndpoint + key;
 
       try {
         const response = await fetch(apiUrl, {
