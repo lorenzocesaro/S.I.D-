@@ -305,7 +305,7 @@
       const currentMime = uploadedMimeType;
       const previewSrc = currentImgData ? document.getElementById("preview-img").src : null;
 
-      // ===== MODALITÀ CREAZIONE IMMAGINI (Gratis senza API Key) =====
+      // ===== MODALITÀ CREAZIONE IMMAGINI + TASTO SCARICA =====
       if (isCreatorMode) {
         if (!text) {
           alert("Scrivi una descrizione per generare l'immagine!");
@@ -327,6 +327,33 @@
         img.onload = function () {
           loadingDiv.innerHTML = "";
           loadingDiv.appendChild(img);
+
+          const dlBtn = document.createElement("button");
+          dlBtn.type = "button";
+          dlBtn.className = "header-btn";
+          dlBtn.style.alignSelf = "flex-start";
+          dlBtn.textContent = "[ Scarica Immagine ]";
+          dlBtn.onclick = async function () {
+            dlBtn.textContent = "Download in corso...";
+            try {
+              const res = await fetch(imgUrl);
+              const blob = await res.blob();
+              const blobUrl = URL.createObjectURL(blob);
+              const a = document.createElement("a");
+              a.href = blobUrl;
+              a.download = "SID_img_" + Date.now() + ".png";
+              document.body.appendChild(a);
+              a.click();
+              document.body.removeChild(a);
+              URL.revokeObjectURL(blobUrl);
+              dlBtn.textContent = "[ Scaricata! ]";
+            } catch (e) {
+              window.open(imgUrl, "_blank");
+              dlBtn.textContent = "[ Scarica Immagine ]";
+            }
+          };
+          loadingDiv.appendChild(dlBtn);
+
           input.disabled = false;
           btn.disabled = false;
           input.focus();
