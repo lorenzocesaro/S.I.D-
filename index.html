@@ -250,7 +250,6 @@
         input.placeholder = "Scrivi un comando per S.I.D....";
       }
     }
-
     function handleImageUpload(event) {
       const file = event.target.files[0];
       if (!file) return;
@@ -306,7 +305,7 @@
       const currentMime = uploadedMimeType;
       const previewSrc = currentImgData ? document.getElementById("preview-img").src : null;
 
-      // ===== MODALITÀ CREAZIONE IMMAGINI =====
+      // ===== MODALITÀ CREAZIONE IMMAGINI (Gratis senza API Key) =====
       if (isCreatorMode) {
         if (!text) {
           alert("Scrivi una descrizione per generare l'immagine!");
@@ -320,8 +319,8 @@
 
         const loadingDiv = appendMessage("Generazione immagine in corso...", null, "sid");
         const promptEncoded = encodeURIComponent(text);
-        const seed = Math.floor(Math.random() * 100000);
-        const imgUrl = "https://image.pollinations.ai/prompt/" + promptEncoded + "?width=1024&height=1024&seed=" + seed + "&nologo=true";
+        const seed = Math.floor(Math.random() * 1000000);
+        const imgUrl = "https://api.airforce" + promptEncoded + "&model=flux&seed=" + seed;
 
         const img = new Image();
         img.onload = function () {
@@ -332,7 +331,7 @@
           input.focus();
         };
         img.onerror = function () {
-          loadingDiv.innerHTML = "<span>[ERRORE]: Impossibile generare l'immagine in questo momento.</span>";
+          loadingDiv.innerHTML = "<span>[ERRORE]: Server immagini momentaneamente occupato. Riprova tra qualche secondo.</span>";
           input.disabled = false;
           btn.disabled = false;
         };
@@ -372,7 +371,7 @@
       chatHistory.push({ role: "user", parts: userParts });
       saveMemory();
 
-      const apiUrl = "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + key;
+      const apiUrl = "https://googleapis.com" + key;
 
       try {
         const response = await fetch(apiUrl, {
